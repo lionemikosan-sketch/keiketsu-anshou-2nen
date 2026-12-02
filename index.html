@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap">
-<link rel="stylesheet" href="zukan.css?v=202611301100">
+<link rel="stylesheet" href="zukan.css?v=202612021000">
 <style>
 /* Layout: phone app shell — scrolling tab views (スタンプラリー / 練習 / 記録) over a bottom tab bar; play screens and sheets float above it. Bright orange "stamp card" look, chunky sticker cards. */
 :root{
@@ -315,6 +315,7 @@ h1,h2,h3{text-wrap:balance}
 .official .grow{flex:1;min-width:0}
 .official .off-stamp{flex:none;width:64px;color:var(--red)}
 .official .off-stamp .stamp{transform:rotate(-12deg)}
+.official.rs-off{border-color:#F3A99C;background:#FFF8F6}
 .btn-off{flex:none;border:2px solid var(--red);color:var(--red);background:var(--paper);border-radius:14px;padding:8px 10px;font-weight:900;font-size:13px}
 .official.on{border-style:solid;border-color:#F6B7AC;background:#FFF6F3}
 .stamp text{font-family:var(--f)}
@@ -431,7 +432,7 @@ h1,h2,h3{text-wrap:balance}
 </div>
 <div id="play" hidden></div>
 
-<script src="zukan.js?v=202611301100"></script>
+<script src="zukan.js?v=202612021000"></script>
 <script>
 // ===== 経穴データ（流注順・WHO標準／教科書準拠 361穴） =====
 const RAW = [
@@ -914,13 +915,19 @@ function openStage(n){
   $$("[data-rs]",sc).forEach(b=>b.onclick=()=>{store.rstyle=b.dataset.rs;save();$$("[data-rs]",sc).forEach(x=>x.setAttribute("aria-pressed",x===b));hint();});
   $("#goStage",sc).onclick=()=>startStage(n,store.rstyle);
   const os=$("#offSet",sc);
-  if(os)os.onclick=()=>askPin(`第${n}段階に合格スタンプを押す`,()=>askTime(n,null,sec=>{store.official[n]={t:Date.now(),sec};save();closeSheet();renderRally();
-    slam(offStamp(n));setTimeout(()=>{confetti();sfx.fanfare();},350);
-    toast(`第${n}段階 合格${sec!=null?`（${sec.toFixed(1)}秒）`:""}スタンプを押しました`);}));
+  if(os)os.onclick=()=>askPin(`第${n}段階に合格スタンプを押す`,()=>stampStage(n));
   const ot=$("#offTime",sc);
   if(ot)ot.onclick=()=>askPin(`第${n}段階の合格タイムを直す`,()=>askTime(n,off.sec,sec=>{store.official[n]={t:off.t,sec};save();renderRally();openStage(n);toast("合格タイムを記録しました");}));
   const ou=$("#offUndo",sc);
   if(ou)ou.onclick=()=>askPin(`第${n}段階のスタンプを取り消す`,()=>{delete store.official[n];save();renderRally();openStage(n);toast("スタンプを取り消しました");});
+}
+// 先生が番号を入れたあと：タイムを入れて押す（挑戦の結果画面から押したときは、スタンプカードに戻って押印）
+function stampStage(n){
+  askTime(n,null,sec=>{store.official[n]={t:Date.now(),sec};save();closeSheet();
+    if(!$("#play").hidden)exitPlay();
+    if(store.tab!=="rally")setTab("rally");else renderRally();
+    slam(offStamp(n));setTimeout(()=>{confetti();sfx.fanfare();},350);
+    toast(`第${n}段階 合格${sec!=null?`（${sec.toFixed(1)}秒）`:""}スタンプを押しました`);});
 }
 function startStage(n,style){closeSheet();if(style==="oral")startOral(n);else start({mode:"rally",stage:n});}
 
@@ -1057,7 +1064,7 @@ function rallyResult(l){
     chain=`<div><p class="label">${m.name}</p><div class="chain">${m.pts.map((p,i)=>`<span class="${i<l.fail.i?"":i===l.fail.i?"no":"rest"}">${esc(p.n)}</span>`).join("")}</div></div>`;}
   const nextOk=l.status==="clear"&&l.stage<NST;
   const sc=openSheet(`<div class="rr">${head}</div>${splitChart(l)}${chain}
-    ${l.status==="clear"&&!store.official[l.stage]?`<p class="hint" style="text-align:center">本番で合格したら、先生にスタンプを押してもらおう</p>`:""}
+    ${l.status==="clear"&&!store.official[l.stage]?`<div class="official rs-off"><div class="grow"><b>本番の口頭試問で合格なら</b>このまま先生に暗証番号を入れてもらってスタンプ</div><button class="btn-off" id="rStamp">先生が押す</button></div>`:""}
     <div class="actions">
       ${nextOk?`<button class="btn-p" id="rNext">第${l.stage+1}段階に進む</button><button class="btn-s" id="rAgain">もう一度</button>`:`<button class="btn-p" id="rAgain">もう一度チャレンジ</button>`}
       ${(l.status==="fail"&&l.fail&&st.upto)?`<button class="btn-s" id="rPrac">${MI[l.fail.m].short}を累積リハーサルで練習</button>`:""}
@@ -1066,6 +1073,7 @@ function rallyResult(l){
   else if(l.status!=="quit")sfx.sad();
   if(nextOk)$("#rNext",sc).onclick=()=>startStage(l.stage+1,l.style);
   $("#rAgain",sc).onclick=()=>startStage(l.stage,l.style);
+  const rs=$("#rStamp",sc);if(rs)rs.onclick=()=>askPin(`第${l.stage}段階に合格スタンプを押す`,()=>stampStage(l.stage));
   const rp=$("#rPrac",sc);if(rp)rp.onclick=()=>{closeSheet();start({mode:"cumul",ids:[l.fail.m],win:0});};
   $("#rHome",sc).onclick=()=>{exitPlay();setTab("rally");};
 }
